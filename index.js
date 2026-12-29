@@ -166,13 +166,47 @@ function check(e) {
   return out.length ? `⚙️ ลองปรับ:<br>• ${out.join('<br>• ')}` : '⚙️ ช่องติ๊กหลักตั้งตามค่าแนะนำแล้ว ✅';
 }
 
+// ค่าแนะนำครบทุกข้อของ entry นี้ เทียบกับค่าปัจจุบัน
+function sheet(e) {
+  const hud = isHud(e), green = !e.constant && !hud;
+  const tick = (v) => (v ? 'ติ๊ก' : 'ไม่ติ๊ก');
+  const yn = (v) => (v === true ? 'Yes' : v === false ? 'No' : 'Use global');
+  const rows = [
+    ['สถานะ (วงกลมหน้าชื่อ entry)', e.constant ? '🔵' : '🟢', hud ? '🔵' : e.constant ? '🔵 ถ้าต้องรู้ทุกรอบ ไม่งั้น 🟢' : '🟢', !hud || e.constant],
+    ['Primary Keywords', e.key?.join(', ') || 'ว่าง', green ? 'ชื่อหรือคำเฉพาะ 2–5 คำ ไทย/อังกฤษ' : 'เว้นว่างได้', !green || !!e.key?.length],
+    ['Non-recursable', tick(e.excludeRecursion), 'ติ๊ก', !!e.excludeRecursion],
+    ['Prevent further recursion', tick(e.preventRecursion), 'ติ๊ก', !!e.preventRecursion],
+    ['Delay until recursion', tick(e.delayUntilRecursion), 'ไม่ติ๊ก', !e.delayUntilRecursion],
+    ['Ignore budget', tick(e.ignoreBudget), hud ? 'ติ๊ก' : 'ไม่ติ๊ก (ยกเว้นตัวที่ขาดไม่ได้)', hud ? !!e.ignoreBudget : !e.ignoreBudget],
+    ['Case-Sensitive', yn(e.caseSensitive), 'No', !green || !e.caseSensitive],
+    ['Whole Words', yn(e.matchWholeWords), 'No ถ้าคีย์เป็นภาษาไทย', !green || e.matchWholeWords === false || !/[ก-๙]/.test((e.key || []).join())],
+    ['Scan Depth', e.scanDepth ?? 'Use global', 'Use global', e.scanDepth == null],
+    ['Sticky / Cooldown / Delay', [e.sticky, e.cooldown, e.delay].map((v) => v || 0).join(' / '), '0 / 0 / 0', !(e.sticky || e.cooldown || e.delay)],
+  ];
+  const f = e.characterFilter, filtered = (f?.names?.length || 0) + (f?.tags?.length || 0);
+  const sources = [['matchCharacterDescription', 'Character Description'], ['matchPersonaDescription', 'Persona Description'], ['matchCharacterPersonality', 'Character Personality'], ['matchCharacterDepthPrompt', "Character's Note"], ['matchScenario', 'Scenario'], ['matchCreatorNotes', "Creator's Notes"]].filter(([k]) => e[k]).map(([, v]) => v);
+  rows.push(
+    ['Logic / Optional Filter', e.keysecondary?.join(', ') || 'ว่าง', 'เว้นว่าง', !e.keysecondary?.length],
+    ['Group Scoring', yn(e.useGroupScoring), 'Use global', e.useGroupScoring == null],
+    ['Automation ID', e.automationId || 'ว่าง', 'เว้นว่าง', !e.automationId],
+    ['Inclusion Group', e.group || 'ว่าง', 'เว้นว่าง', !e.group],
+    ['Prioritize', tick(e.groupOverride), 'ไม่ติ๊ก', !e.groupOverride],
+    ['Group Weight', e.groupWeight ?? 100, '100', (e.groupWeight ?? 100) === 100],
+    ['Filter to Characters / Tags / Personas', filtered ? `เลือกไว้ ${filtered}` : 'ไม่ได้เลือก', 'ไม่ต้องเลือก', !filtered],
+    ['Filter to Generation Triggers', e.triggers?.join(', ') || 'ไม่ได้เลือก', 'ไม่ต้องเลือก', !e.triggers?.length],
+    ['Additional Matching Sources', sources.join(', ') || 'ไม่ติ๊ก', 'ไม่ติ๊กทั้ง 6 ช่อง', !sources.length],
+  );
+  return rows.map(([name, now, want, ok]) => `<p style="margin:6px 0">${ok ? '✅' : '⚠️'} <b>${name}</b><br><small>แนะนำ: ${want} · ตอนนี้: ${esc(now)}</small></p>`).join('');
+}
+
 // กล่องคำแนะนำในหน้าย่อ
 function advise(root, entry) {
   const list = fixes(entry);
   const rows = list.map(([label, field, , on]) => `<label class="checkbox_label"><input type="checkbox" class="lv-pick" value="${field}" ${on ? 'checked' : ''}><span>${label}</span></label>`).join('');
-  root.find('.lv-fix').html(list.length
-    ? `<p><b>⚙️ แนะนำให้ตั้งค่า</b></p>${rows}<button class="menu_button lv-apply" style="${BTN}">✅ ตั้งค่าตามที่เลือก</button>`
-    : '<p>⚙️ ช่องติ๊กหลักตั้งตามค่าแนะนำแล้ว ✅</p>');
+  const button = list.length
+    ? `<p><b>แก้ให้อัตโนมัติ</b></p>${rows}<button class="menu_button lv-apply" style="${BTN}">✅ ตั้งค่าตามที่เลือก</button>`
+    : '';
+  root.find('.lv-fix').html(`<p><b>⚙️ วิธีตั้งค่า entry นี้</b><br><small>แก้เองได้ที่ World Info → เปิดเล่มนี้ → กาง entry</small></p>${sheet(entry)}${button}`);
 }
 
 async function apply() {
