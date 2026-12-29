@@ -196,7 +196,11 @@ function sheet(e) {
     ['Filter to Generation Triggers', e.triggers?.join(', ') || 'ไม่ได้เลือก', 'ไม่ต้องเลือก', !e.triggers?.length],
     ['Additional Matching Sources', sources.join(', ') || 'ไม่ติ๊ก', 'ไม่ติ๊กทั้ง 6 ช่อง', !sources.length],
   );
-  return rows.map(([name, now, want, ok]) => `<p style="margin:6px 0">${ok ? '✅' : '⚠️'} <b>${name}</b><br><small>แนะนำ: ${want} · ตอนนี้: ${esc(now)}</small></p>`).join('');
+  // โชว์เฉพาะข้อที่ต้องแก้ ข้อที่ถูกแล้วพับไว้
+  const line = ([name, now, want, ok]) => `<p style="margin:6px 0">${ok ? '✅' : '⚠️'} <b>${name}</b><br><small>แนะนำ: ${want} · ตอนนี้: ${esc(now)}</small></p>`;
+  const bad = rows.filter((r) => !r[3]), good = rows.filter((r) => r[3]);
+  const head = bad.length ? bad.map(line).join('') : '<p>✅ ตั้งค่าตรงตามคำแนะนำแล้ว ไม่ต้องแก้</p>';
+  return `${head}<details style="margin:8px 0"><summary>ดูข้อที่ถูกแล้ว (${good.length})</summary>${good.map(line).join('')}</details>`;
 }
 
 // กล่องคำแนะนำในหน้าย่อ
@@ -239,7 +243,7 @@ async function show() {
     ? `<p>ส่งไป ${rows.length} entry รวมประมาณ <b>${total} tokens</b><br><small>เรียงจากกินมากไปน้อย · 🔵 ส่งตลอด · 🟢 ไม่ได้ตั้งส่งตลอด</small></p>${items}`
     : '<p>ยังไม่มีข้อมูล ลองส่งข้อความหาบอทก่อน (ถ้าส่งแล้วยังว่าง แปลว่ารอบนั้นไม่มี entry ถูกเรียก)</p>';
   c.callGenericPopup(`<div style="text-align:left"><h3>🔍 ส่อง Lorebook</h3>${GUIDE}${body}
-    <hr><small>ตัวไหนกินเยอะ: ย่อเนื้อหา · ตัวไหนโผล่โดยไม่เกี่ยว: แก้คีย์เวิร์ด · 🔵 ที่ไม่จำเป็น: เปลี่ยนเป็น 🟢</small></div>`,
+    <hr><small>ตัวไหนกินเยอะ: ย่อเนื้อหา · ตัวไหนโผล่โดยไม่เกี่ยว: แก้คีย์เวิร์ด · 🔵 ที่ไม่จำเป็น: เปลี่ยนเป็น 🟢</small><details style="margin:8px 0"><summary>ถ้าอยากดู entry อื่น</summary><small>• entry ที่ส่งรอบล่าสุด: เปิด ส่อง Lorebook → แตะชื่อ → ย่อ / คุยกับ AI (แค่เปิดดูไม่เสียการเรียก AI)<br>• entry อื่นทั้งหมด: ดูในหน้า World Info<br>• ค่าที่เคยตั้งก่อนแก้: ส่วนเสริมไม่ได้เก็บประวัติการตั้งค่าไว้ค่ะ เก็บแค่เนื้อหาก่อนบันทึกทับครั้งแรก</small></details></div>`,
     c.POPUP_TYPE.TEXT, '', { wide: true, large: true, allowVerticalScrolling: true });
 }
 
