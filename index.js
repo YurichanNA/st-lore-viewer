@@ -160,6 +160,22 @@ function fixes(e) {
     if (e.caseSensitive) add('Case-Sensitive เลือก No', 'caseSensitive', false);
     if (e.matchWholeWords !== false && /[ก-๙]/.test((e.key || []).join())) add('Whole Words เลือก No', 'matchWholeWords', false);
   }
+  // ข้อที่เหลือในรายการคำแนะนำ: ไม่ติ๊กไว้ให้ เพราะบางทีคนทำ lorebook ตั้งใจตั้งไว้
+  const opt = (label, patch) => out.push([label, Object.keys(patch)[0], null, false, patch]);
+  const keep = !e.constant ? slim(e) : [];
+  if (!e.constant && keep.length < (e.key?.length || 0)) out.push([`ใช้คีย์ชุดใหม่ (ตัดคำซ้อน ${e.key.length - keep.length} คำ)`, 'key', keep, true]);
+  if (e.sticky || e.cooldown || e.delay) opt('Sticky / Cooldown / Delay เป็น 0 / 0 / 0', { sticky: 0, cooldown: 0, delay: 0 });
+  if (e.scanDepth != null) opt('Scan Depth เป็น Use global', { scanDepth: null });
+  if (e.keysecondary?.length) opt('ล้าง Optional Filter', { keysecondary: [] });
+  if (e.useGroupScoring != null) opt('Group Scoring เป็น Use global', { useGroupScoring: null });
+  if (e.automationId) opt('ล้าง Automation ID', { automationId: '' });
+  if (e.group) opt('ล้าง Inclusion Group', { group: '' });
+  if (e.groupOverride) opt('เอาติ๊ก Prioritize ออก', { groupOverride: false });
+  if ((e.groupWeight ?? 100) !== 100) opt('Group Weight เป็น 100', { groupWeight: 100 });
+  if (e.characterFilter?.names?.length || e.characterFilter?.tags?.length) opt('ล้าง Filter to Characters / Tags', { characterFilter: { isExclude: false, names: [], tags: [] } });
+  if (e.triggers?.length) opt('ล้าง Filter to Generation Triggers', { triggers: [] });
+  const src = ['matchCharacterDescription', 'matchPersonaDescription', 'matchCharacterPersonality', 'matchCharacterDepthPrompt', 'matchScenario', 'matchCreatorNotes'];
+  if (src.some((k) => e[k])) opt('เอาติ๊ก Additional Matching Sources ออก', Object.fromEntries(src.map((k) => [k, false])));
   return out;
 }
 function check(e) {
@@ -239,7 +255,11 @@ async function apply() {
   if (!entry) return toastr.error('ไม่พบ entry นี้');
   const todo = fixes(entry).filter((f) => picked.includes(f[1]));
   if (!confirm(`ตั้งค่า entry นี้?\n${todo.map((f) => f[0]).join('\n')}`)) return;
-  for (const [, field, value] of todo) entry[field] = job.e[field] = value;
+  for (const [, field, value, , patch] of todo) {
+    const change = patch || { [field]: value };
+    Object.assign(entry, change);
+    Object.assign(job.e, change);
+  }
   await c.saveWorldInfo(world, data, true);
   c.reloadWorldInfoEditor?.(world);
   advise(root, entry);
